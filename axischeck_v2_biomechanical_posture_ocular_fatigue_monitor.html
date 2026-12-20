@@ -1,0 +1,2333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AxisCheck v2 — Biomechanical Posture &amp; Ocular Fatigue Instrument</title>
+
+  <!-- Typography: Inter (UI) & JetBrains Mono (Instrumentation Telemetry) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            canvas: '#F5F5F2',
+            surface: '#FFFFFF',
+            hairline: '#D6D6D0',
+            ink: '#121210',
+            muted: '#5E5E58',
+            optimal: '#0D7A58',
+            warning: '#B86E00',
+            critical: '#D63218',
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    html, body {
+      background-color: #F5F5F2;
+      color: #121210;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .card {
+      background-color: #FFFFFF;
+      border: 1px solid #D6D6D0;
+      border-radius: 6px;
+    }
+
+    #webcamVideo {
+      transform: scaleX(-1);
+    }
+
+    input[type="range"] {
+      accent-color: #121210;
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F5F5F2;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #D6D6D0;
+      border-radius: 3px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Instrumentation Header -->
+  <header class="bg-surface border-b border-hairline sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3">
+        <div class="w-8 h-8 border border-ink rounded flex items-center justify-center bg-canvas shrink-0">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#121210" stroke-width="1.75" stroke-linecap="square">
+            <line x1="12" y1="2" x2="12" y2="22" />
+            <line x1="3" y1="12" x2="21" y2="12" />
+            <circle cx="12" cy="12" r="4" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base font-semibold tracking-tight text-ink leading-none">AxisCheck</h1>
+            <span class="font-mono text-[11px] uppercase tracking-wider px-1.5 py-0.5 border border-hairline rounded bg-canvas text-muted">v2.0</span>
+          </div>
+          <p class="text-xs text-muted mt-0.5">Biomechanical Posture, Spine &amp; Ocular Fatigue Instrument</p>
+        </div>
+      </div>
+
+      <!-- Privacy & Engine Status -->
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <div class="flex items-center gap-2 px-2.5 py-1.5 rounded border border-hairline bg-canvas font-mono text-[11px] tracking-wide text-ink">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#0D7A58" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+          </svg>
+          <span class="font-semibold">100% LOCAL WASM &middot; ZERO CLOUD</span>
+        </div>
+
+        <div class="flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-hairline bg-surface font-mono text-[11px] text-muted">
+          <span id="engineStatusDot" class="w-2 h-2 rounded-full bg-muted"></span>
+          <span id="engineStatusText">STANDBY</span>
+        </div>
+
+        <button id="btnEndSummary" class="px-3.5 py-1.5 text-xs font-semibold rounded bg-ink text-surface hover:opacity-90 transition flex items-center gap-1.5">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="16" y1="13" x2="8" y2="13"></line>
+            <line x1="16" y1="17" x2="8" y2="17"></line>
+          </svg>
+          <span>End Session &amp; Summary</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 flex-1 space-y-5">
+
+    <!-- Inline Notification Banner (No alert/confirm) -->
+    <div id="statusBanner" class="hidden card px-4 py-3 flex flex-wrap items-center justify-between gap-3 border-l-4 border-l-warning bg-surface">
+      <div class="flex items-center gap-2.5 text-xs sm:text-sm">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-warning shrink-0">
+          <circle cx="12" cy="12" r="10"></circle>
+          <line x1="12" y1="8" x2="12" y2="12"></line>
+          <line x1="12" y1="16" x2="12.01" y2="16"></line>
+        </svg>
+        <span id="statusBannerText" class="text-ink"></span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="bannerFallbackBtn" class="hidden px-3 py-1.5 text-xs font-medium bg-ink text-surface rounded hover:opacity-90 transition">
+          Launch Judge Demo Mode
+        </button>
+        <button id="bannerDismissBtn" class="px-2 py-1 text-xs font-mono text-muted hover:text-ink">
+          DISMISS
+        </button>
+      </div>
+    </div>
+
+    <!-- Primary Grid: Viewport + Chart (Left 7) | Telemetry + Controls (Right 5) -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- Left Column -->
+      <section class="lg:col-span-7 space-y-4">
+        <!-- Sensor Viewport Card -->
+        <div class="card overflow-hidden">
+          <!-- Toolbar -->
+          <div class="px-4 py-3 border-b border-hairline flex flex-wrap items-center justify-between gap-2 bg-surface">
+            <div class="flex items-center gap-2">
+              <span class="font-mono text-xs uppercase tracking-wider text-muted">Optical Sensor</span>
+              <span id="activeModeTag" class="font-mono text-[11px] px-2 py-0.5 rounded border border-hairline bg-canvas text-ink">IDLE</span>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btnToggleWebcam" class="px-3 py-1.5 text-xs font-medium rounded bg-ink text-surface hover:opacity-90 transition flex items-center gap-1.5">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M23 7l-7 5 7 5V7z"></path>
+                  <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+                </svg>
+                <span id="btnWebcamLabel">Start Webcam</span>
+              </button>
+
+              <button id="btnToggleDemo" class="px-3 py-1.5 text-xs font-medium rounded border border-ink text-ink bg-surface hover:bg-canvas transition flex items-center gap-1.5">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                </svg>
+                <span id="btnDemoLabel">Judge Demo Mode</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Video / Canvas Stage -->
+          <div id="viewportContainer" class="relative w-full aspect-[16/10] bg-[#EAEAE4] overflow-hidden select-none">
+            <video id="webcamVideo" class="absolute inset-0 w-full h-full object-cover hidden" playsinline muted></video>
+            <canvas id="overlayCanvas" class="absolute inset-0 w-full h-full block"></canvas>
+
+            <!-- Standby Screen -->
+            <div id="standbyOverlay" class="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-[#EAEAE4]/95">
+              <div class="w-12 h-12 rounded border border-hairline bg-surface flex items-center justify-center mb-3">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#5E5E58" stroke-width="1.5">
+                  <circle cx="12" cy="7" r="3"></circle>
+                  <path d="M5 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2"></path>
+                  <line x1="2" y1="11" x2="5" y2="11"></line>
+                  <line x1="19" y1="11" x2="22" y2="11"></line>
+                </svg>
+              </div>
+              <h2 class="text-sm font-semibold text-ink">Dual-Model Vision Standby</h2>
+              <p class="text-xs text-muted max-w-md mt-1">
+                Runs MediaPipe <strong>PoseLandmarker</strong> &amp; <strong>FaceLandmarker</strong> locally in WebAssembly to monitor cervical drop, upper-back rounding, shoulder tilt, and Eye Aspect Ratio (EAR) blink fatigue.
+              </p>
+              <div class="mt-4 flex flex-wrap justify-center gap-2">
+                <button id="standbyStartWebcam" class="px-3.5 py-2 text-xs font-medium rounded bg-ink text-surface hover:opacity-90 transition">
+                  Enable Local Webcam
+                </button>
+                <button id="standbyStartDemo" class="px-3.5 py-2 text-xs font-medium rounded border border-hairline bg-surface text-ink hover:border-ink transition">
+                  Launch Judge Demo Mode
+                </button>
+              </div>
+            </div>
+
+            <!-- WASM Loading Overlay -->
+            <div id="loadingOverlay" class="hidden absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-surface/92">
+              <div class="w-6 h-6 border-2 border-hairline border-t-ink rounded-full animate-spin mb-3"></div>
+              <p id="loadingText" class="font-mono text-xs text-ink uppercase tracking-wider">Initializing WebAssembly...</p>
+              <p class="text-xs text-muted mt-1">Zero frames leave your device</p>
+            </div>
+
+            <!-- Calibration Countdown Overlay -->
+            <div id="calibrationOverlay" class="hidden absolute inset-0 flex flex-col items-center justify-center bg-ink/40">
+              <div class="card px-6 py-4 text-center">
+                <p class="font-mono text-[11px] uppercase tracking-widest text-muted">Sit Upright &amp; Look Straight Ahead</p>
+                <p id="calibrationCount" class="font-mono text-4xl font-bold text-ink tabular-nums my-1">3</p>
+                <p class="text-xs text-muted">Recording neutral spine &amp; ocular EAR baseline...</p>
+              </div>
+            </div>
+
+            <!-- Top-Left Live HUD Status Banner -->
+            <div id="hudStateBadge" class="hidden absolute top-3 left-3 px-2.5 py-1 rounded border border-hairline bg-surface/95 font-mono text-xs font-semibold tracking-wide flex items-center gap-2">
+              <span id="hudStateDot" class="w-2 h-2 rounded-full bg-optimal"></span>
+              <span id="hudStateText">OPTIMAL</span>
+            </div>
+
+            <!-- Top-Right FPS & EAR Tag -->
+            <div id="hudFpsBadge" class="hidden absolute top-3 right-3 px-2 py-1 rounded border border-hairline bg-surface/92 font-mono text-[11px] text-muted tabular-nums">
+              0 FPS &middot; EAR 0.00
+            </div>
+          </div>
+
+          <!-- Calibration & Judge Demo Scenario Footer -->
+          <div class="px-4 py-3 border-t border-hairline bg-surface space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <button id="btnCalibrate" disabled class="px-3.5 py-1.5 text-xs font-medium rounded border border-ink bg-surface text-ink hover:bg-canvas disabled:opacity-40 disabled:cursor-not-allowed transition flex items-center gap-1.5">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="9"></circle>
+                    <line x1="12" y1="3" x2="12" y2="7"></line>
+                    <line x1="12" y1="17" x2="12" y2="21"></line>
+                    <line x1="3" y1="12" x2="7" y2="12"></line>
+                    <line x1="17" y1="12" x2="21" y2="12"></line>
+                  </svg>
+                  <span>Calibrate Neutral (3s)</span>
+                </button>
+                <span id="calibrationStatus" class="font-mono text-[11px] text-muted">Baseline: Default</span>
+              </div>
+
+              <div class="font-mono text-[11px] text-muted tabular-nums">
+                Session: <span id="headerSessionTimer" class="text-ink font-semibold">00:00:00</span>
+              </div>
+            </div>
+
+            <!-- Judge Demo Mode Scenario Bar -->
+            <div id="demoScenarioBar" class="hidden pt-2 border-t border-hairline flex flex-wrap items-center gap-1.5">
+              <span class="font-mono text-[10px] uppercase tracking-wider text-muted mr-1">Demo Scenario:</span>
+              <button data-sim="optimal" class="sim-btn px-2.5 py-1 font-mono text-[11px] rounded border border-ink bg-ink text-surface">Optimal Posture</button>
+              <button data-sim="techneck" class="sim-btn px-2.5 py-1 font-mono text-[11px] rounded border border-hairline bg-surface text-muted hover:text-ink">Tech Neck Slouch</button>
+              <button data-sim="upperback" class="sim-btn px-2.5 py-1 font-mono text-[11px] rounded border border-hairline bg-surface text-muted hover:text-ink">Upper Back Rounding</button>
+              <button data-sim="eyefatigue" class="sim-btn px-2.5 py-1 font-mono text-[11px] rounded border border-hairline bg-surface text-muted hover:text-ink">Eye Fatigue / Low Blink</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 60-Second Rolling Telemetry Chart -->
+        <div class="card p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-xs font-semibold uppercase tracking-wider text-ink">60-Second Rolling Telemetry</h2>
+              <p class="text-[11px] text-muted mt-0.5">Solid: Composite Ergonomic Score &middot; Dashed: Eye Comfort Index</p>
+            </div>
+            <div class="flex items-center gap-3 font-mono text-[11px] tabular-nums">
+              <span class="flex items-center gap-1.5 text-ink">
+                <span class="w-3 h-0.5 bg-optimal inline-block"></span>
+                Score: <strong id="chartScoreVal">--</strong>
+              </span>
+              <span class="flex items-center gap-1.5 text-muted">
+                <span class="w-3 h-0.5 border-t border-dashed border-ink inline-block"></span>
+                Eye: <strong id="chartEyeVal">--</strong>
+              </span>
+            </div>
+          </div>
+          <div class="w-full h-44 relative">
+            <canvas id="historyChart" class="w-full h-full block"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column: Composite Score, 6-Metric Grid, Audio & Eye-Break Controls -->
+      <aside class="lg:col-span-5 space-y-4">
+
+        <!-- Composite Ergonomic Score Card -->
+        <div class="card p-4">
+          <div class="flex items-start justify-between">
+            <div>
+              <span class="font-mono text-[10px] uppercase tracking-wider text-muted">Composite Ergonomic Score</span>
+              <div class="flex items-baseline gap-2 mt-1">
+                <span id="metricScore" class="font-mono text-4xl font-bold text-ink tabular-nums">--</span>
+                <span class="font-mono text-sm text-muted">/ 100</span>
+              </div>
+            </div>
+            <div id="metricStatePill" class="px-2.5 py-1 rounded border border-hairline bg-canvas font-mono text-xs font-semibold text-muted">
+              STANDBY
+            </div>
+          </div>
+
+          <div class="w-full h-2 bg-canvas border border-hairline rounded-sm mt-3 overflow-hidden">
+            <div id="metricScoreBar" class="h-full bg-optimal transition-all duration-150" style="width: 0%;"></div>
+          </div>
+
+          <div class="mt-3 pt-3 border-t border-hairline flex items-center justify-between text-xs">
+            <span class="text-muted">Bad Posture Grace Timer</span>
+            <span id="graceTimerReadout" class="font-mono text-ink tabular-nums">0.0s / 3.0s</span>
+          </div>
+        </div>
+
+        <!-- 6-Metric Biomechanical & Ocular Grid -->
+        <div class="grid grid-cols-2 gap-3">
+          <!-- 1. Cervical Drop -->
+          <div class="card p-3">
+            <div class="flex items-center justify-between gap-1">
+              <span class="font-mono text-[10px] uppercase tracking-wider text-muted">Cervical Drop</span>
+              <span id="pillCervical" class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-canvas text-muted">OK</span>
+            </div>
+            <div id="valCervical" class="font-mono text-xl font-semibold text-ink tabular-nums mt-1">0.0%</div>
+            <div class="w-full h-1 bg-canvas rounded-sm mt-2 overflow-hidden">
+              <div id="barCervical" class="h-full bg-optimal transition-all duration-150" style="width: 0%;"></div>
+            </div>
+          </div>
+
+          <!-- 2. Upper Back / Spine -->
+          <div class="card p-3">
+            <div class="flex items-center justify-between gap-1">
+              <span class="font-mono text-[10px] uppercase tracking-wider text-muted">Upper Back / Spine</span>
+              <span id="pillBack" class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-canvas text-muted">OK</span>
+            </div>
+            <div id="valBack" class="font-mono text-xl font-semibold text-ink tabular-nums mt-1">100%</div>
+            <div class="w-full h-1 bg-canvas rounded-sm mt-2 overflow-hidden">
+              <div id="barBack" class="h-full bg-optimal transition-all duration-150" style="width: 100%;"></div>
+            </div>
+          </div>
+
+          <!-- 3. Shoulder Tilt -->
+          <div class="card p-3">
+            <div class="flex items-center justify-between gap-1">
+              <span class="font-mono text-[10px] uppercase tracking-wider text-muted">Shoulder Tilt</span>
+              <span id="pillTilt" class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-canvas text-muted">OK</span>
+            </div>
+            <div id="valTilt" class="font-mono text-xl font-semibold text-ink tabular-nums mt-1">0.0&deg;</div>
+            <div class="w-full h-1 bg-canvas rounded-sm mt-2 overflow-hidden">
+              <div id="barTilt" class="h-full bg-optimal transition-all duration-150" style="width: 0%;"></div>
+            </div>
+          </div>
+
+          <!-- 4. Screen Proximity -->
+          <div class="card p-3">
+            <div class="flex items-center justify-between gap-1">
+              <span class="font-mono text-[10px] uppercase tracking-wider text-muted">Screen Proximity</span>
+              <span id="pillProx" class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-canvas text-muted">OK</span>
+            </div>
+            <div id="valProx" class="font-mono text-xl font-semibold text-ink tabular-nums mt-1">+0.0%</div>
+            <div class="w-full h-1 bg-canvas rounded-sm mt-2 overflow-hidden">
+              <div id="barProx" class="h-full bg-optimal transition-all duration-150" style="width: 0%;"></div>
+            </div>
+          </div>
+
+          <!-- 5. Blink Rate (BPM) -->
+          <div class="card p-3">
+            <div class="flex items-center justify-between gap-1">
+              <span class="font-mono text-[10px] uppercase tracking-wider text-muted">Blink Rate</span>
+              <span id="pillBlink" class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-canvas text-muted">BPM</span>
+            </div>
+            <div id="valBlink" class="font-mono text-xl font-semibold text-ink tabular-nums mt-1">-- /m</div>
+            <div class="w-full h-1 bg-canvas rounded-sm mt-2 overflow-hidden">
+              <div id="barBlink" class="h-full bg-optimal transition-all duration-150" style="width: 75%;"></div>
+            </div>
+          </div>
+
+          <!-- 6. Eye Strain Status -->
+          <div class="card p-3">
+            <div class="flex items-center justify-between gap-1">
+              <span class="font-mono text-[10px] uppercase tracking-wider text-muted">Eye Strain</span>
+              <span id="pillEye" class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-canvas text-muted">EAR</span>
+            </div>
+            <div id="valEye" class="font-mono text-lg font-semibold text-optimal tabular-nums mt-1">COMFORT</div>
+            <div class="w-full h-1 bg-canvas rounded-sm mt-2 overflow-hidden">
+              <div id="barEye" class="h-full bg-optimal transition-all duration-150" style="width: 100%;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Audio Alert & 20-20-20 Eye-Break Controls -->
+        <div class="card p-4 space-y-3.5">
+          <div class="flex items-center justify-between border-b border-hairline pb-2.5">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-ink">Acoustic Alerts &amp; Ocular Timer</h2>
+            <button id="btnTestBeep" class="px-2.5 py-1 text-[11px] font-mono rounded border border-hairline bg-canvas text-ink hover:border-ink transition">
+              Test Beep
+            </button>
+          </div>
+
+          <!-- Audio Toggle & Grace Period Slider -->
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <label class="flex items-center gap-2 text-xs text-ink cursor-pointer select-none">
+              <input id="toggleAudioAlerts" type="checkbox" checked class="accent-[#121210] w-3.5 h-3.5" />
+              <span class="font-medium">Audio Alerts (8s cooldown)</span>
+            </label>
+
+            <div class="flex items-center gap-2">
+              <label for="sliderGrace" class="text-xs text-muted">Grace:</label>
+              <input id="sliderGrace" type="range" min="2" max="8" step="1" value="3" class="w-20" />
+              <span id="valGrace" class="font-mono text-xs text-ink tabular-nums w-6">3s</span>
+            </div>
+          </div>
+
+          <!-- Timed Study Session Selector -->
+          <div class="p-3 rounded border border-hairline bg-canvas space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-mono text-[10px] uppercase tracking-wider text-muted">Timed Session Goal</span>
+              <span id="timedSessionRemaining" class="font-mono text-xs font-semibold text-ink tabular-nums">Open Session</span>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button data-duration="0" class="dur-btn px-2 py-1 font-mono text-[11px] rounded border border-ink bg-ink text-surface">Open</button>
+              <button data-duration="900" class="dur-btn px-2 py-1 font-mono text-[11px] rounded border border-hairline bg-surface text-muted hover:text-ink">15m</button>
+              <button data-duration="1500" class="dur-btn px-2 py-1 font-mono text-[11px] rounded border border-hairline bg-surface text-muted hover:text-ink">25m</button>
+              <button data-duration="2700" class="dur-btn px-2 py-1 font-mono text-[11px] rounded border border-hairline bg-surface text-muted hover:text-ink">45m</button>
+              <button data-duration="3600" class="dur-btn px-2 py-1 font-mono text-[11px] rounded border border-hairline bg-surface text-muted hover:text-ink">60m</button>
+            </div>
+            <div id="timedProgressWrap" class="hidden w-full h-1.5 bg-surface border border-hairline rounded-sm overflow-hidden">
+              <div id="timedProgressBar" class="h-full bg-ink transition-all duration-300" style="width: 0%;"></div>
+            </div>
+          </div>
+
+          <!-- 20-20-20 Eye Break Countdown -->
+          <div class="p-3 rounded border border-hairline bg-canvas flex items-center justify-between gap-3">
+            <div>
+              <div class="font-mono text-[10px] uppercase tracking-wider text-muted">20-20-20 Eye Break Timer</div>
+              <div class="text-[11px] text-muted mt-0.5">Every 20m, look 20 ft away for 20s</div>
+            </div>
+            <div class="flex items-center gap-2">
+              <span id="eyeBreakTimer" class="font-mono text-lg font-semibold text-ink tabular-nums">20:00</span>
+              <button id="btnResetEyeTimer" class="px-2 py-1 font-mono text-[10px] rounded border border-hairline bg-surface text-muted hover:text-ink">
+                RESET
+              </button>
+            </div>
+          </div>
+
+          <!-- Active Eye Break Alert Banner -->
+          <div id="eyeBreakBanner" class="hidden p-2.5 rounded border border-optimal bg-surface flex items-center justify-between gap-2 text-xs">
+            <span class="text-ink"><strong class="text-optimal">Eye Break Due:</strong> Focus 20 ft away for 20 seconds.</span>
+            <button id="btnAckEyeBreak" class="px-2 py-1 font-mono text-[10px] rounded bg-optimal text-surface shrink-0">DONE</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Past Sessions History Panel (Saved Locally) -->
+    <section class="card p-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-hairline">
+        <div>
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-ink">Past Sessions &amp; Progress</h2>
+          <p class="text-[11px] text-muted mt-0.5">Stored locally in your browser &mdash; track your posture score and blink habits over time</p>
+        </div>
+        <button id="btnClearHistory" class="px-2.5 py-1 font-mono text-[11px] rounded border border-hairline bg-canvas text-muted hover:text-critical hover:border-critical transition">
+          CLEAR HISTORY
+        </button>
+      </div>
+
+      <div id="pastSessionsEmpty" class="py-6 text-center text-xs text-muted">
+        No saved sessions yet. Complete a timed session or click <strong>End Session &amp; Summary</strong> to log your progress.
+      </div>
+
+      <div id="pastSessionsWrap" class="hidden mt-3 overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="border-b border-hairline font-mono text-[10px] uppercase text-muted">
+              <th class="py-2 pr-3">Date &amp; Time</th>
+              <th class="py-2 px-3">Duration</th>
+              <th class="py-2 px-3">Avg Score</th>
+              <th class="py-2 px-3">Grade</th>
+              <th class="py-2 px-3">Optimal %</th>
+              <th class="py-2 px-3">Blink Rate</th>
+              <th class="py-2 pl-3 text-right">Alerts</th>
+            </tr>
+          </thead>
+          <tbody id="pastSessionsBody" class="divide-y divide-hairline font-mono tabular-nums"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Minimalist Footer -->
+  <footer class="border-t border-hairline bg-surface mt-6">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted">
+      <span>AxisCheck v2 &mdash; Student Biomechanical &amp; Ocular Ergonomics</span>
+      <span class="font-mono">MediaPipe PoseLandmarker + FaceLandmarker (WASM) &middot; Zero API Keys</span>
+    </div>
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- END-OF-SESSION CLINICAL SUMMARY MODAL                                 -->
+  <!-- ===================================================================== -->
+  <div id="summaryModal" class="hidden fixed inset-0 z-50 bg-ink/50 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="card w-full max-w-2xl bg-surface shadow-lg overflow-hidden my-auto">
+      <!-- Modal Header -->
+      <div class="px-5 py-4 border-b border-hairline flex items-center justify-between bg-canvas">
+        <div>
+          <span class="font-mono text-[10px] uppercase tracking-widest text-muted">Clinical Session Report</span>
+          <h2 class="text-base font-semibold text-ink mt-0.5">AxisCheck Ergonomic &amp; Ocular Summary</h2>
+        </div>
+        <button id="btnCloseModal" class="px-2.5 py-1 font-mono text-xs border border-hairline rounded bg-surface text-muted hover:text-ink">
+          CLOSE
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-5 space-y-5 max-h-[75vh] overflow-y-auto">
+        <!-- Top KPI Strip -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="p-3 rounded border border-hairline bg-canvas">
+            <div class="font-mono text-[10px] uppercase text-muted">Duration</div>
+            <div id="sumDuration" class="font-mono text-lg font-bold text-ink tabular-nums mt-0.5">00:00:00</div>
+          </div>
+          <div class="p-3 rounded border border-hairline bg-canvas">
+            <div class="font-mono text-[10px] uppercase text-muted">Avg Score</div>
+            <div id="sumAvgScore" class="font-mono text-lg font-bold text-ink tabular-nums mt-0.5">-- / 100</div>
+          </div>
+          <div class="p-3 rounded border border-hairline bg-canvas">
+            <div class="font-mono text-[10px] uppercase text-muted">Ergonomic Grade</div>
+            <div id="sumGrade" class="font-mono text-lg font-bold text-optimal mt-0.5">--</div>
+          </div>
+          <div class="p-3 rounded border border-hairline bg-canvas">
+            <div class="font-mono text-[10px] uppercase text-muted">Avg Blink Rate</div>
+            <div id="sumBlinkRate" class="font-mono text-lg font-bold text-ink tabular-nums mt-0.5">-- /m</div>
+          </div>
+        </div>
+
+        <!-- Posture Breakdown Bar -->
+        <div>
+          <div class="flex items-center justify-between text-xs mb-1.5">
+            <span class="font-medium text-ink">Posture Distribution</span>
+            <span id="sumBreakdownText" class="font-mono text-xs text-muted tabular-nums">Optimal 0% &middot; Misaligned 0%</span>
+          </div>
+          <div class="w-full h-3 bg-canvas border border-hairline rounded-sm overflow-hidden flex">
+            <div id="sumOptimalBar" class="h-full bg-optimal" style="width: 100%;"></div>
+            <div id="sumBadBar" class="h-full bg-critical" style="width: 0%;"></div>
+          </div>
+        </div>
+
+        <!-- Incident Counts Grid -->
+        <div>
+          <h3 class="font-mono text-[11px] uppercase tracking-wider text-muted mb-2">Alert Incident Breakdown</h3>
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 font-mono text-xs">
+            <div class="p-2.5 rounded border border-hairline bg-canvas text-center">
+              <div class="text-[10px] text-muted uppercase">Forward Head</div>
+              <div id="incCervical" class="text-base font-bold text-ink tabular-nums mt-1">0</div>
+            </div>
+            <div class="p-2.5 rounded border border-hairline bg-canvas text-center">
+              <div class="text-[10px] text-muted uppercase">Upper Back</div>
+              <div id="incBack" class="text-base font-bold text-ink tabular-nums mt-1">0</div>
+            </div>
+            <div class="p-2.5 rounded border border-hairline bg-canvas text-center">
+              <div class="text-[10px] text-muted uppercase">Shoulder Tilt</div>
+              <div id="incTilt" class="text-base font-bold text-ink tabular-nums mt-1">0</div>
+            </div>
+            <div class="p-2.5 rounded border border-hairline bg-canvas text-center">
+              <div class="text-[10px] text-muted uppercase">Proximity</div>
+              <div id="incProx" class="text-base font-bold text-ink tabular-nums mt-1">0</div>
+            </div>
+            <div class="p-2.5 rounded border border-hairline bg-canvas text-center col-span-2 sm:col-span-1">
+              <div class="text-[10px] text-muted uppercase">Eye Fatigue</div>
+              <div id="incEye" class="text-base font-bold text-ink tabular-nums mt-1">0</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Ocular Target Comparison -->
+        <div class="p-3 rounded border border-hairline bg-canvas text-xs flex flex-wrap items-center justify-between gap-2">
+          <span class="text-muted">Ocular Health Reference: Healthy blink rate during screen work is <strong class="text-ink font-mono">15–20 blinks/min</strong>.</span>
+          <span id="sumOcularVerdict" class="font-mono font-semibold text-optimal">WITHIN TARGET</span>
+        </div>
+
+        <!-- Data-Driven Recommendations -->
+        <div>
+          <h3 class="font-mono text-[11px] uppercase tracking-wider text-muted mb-2">Data-Driven Ergonomic Recommendations</h3>
+          <ul id="sumRecommendations" class="space-y-2 text-xs text-ink"></ul>
+        </div>
+      </div>
+
+      <!-- Modal Footer Actions -->
+      <div class="px-5 py-3.5 border-t border-hairline bg-canvas flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btnExportCsv" class="px-3.5 py-2 text-xs font-medium rounded border border-ink bg-surface text-ink hover:bg-canvas transition">
+            Export Full Telemetry CSV
+          </button>
+          <button id="btnCopySummary" class="px-3.5 py-2 text-xs font-medium rounded border border-hairline bg-surface text-ink hover:border-ink transition">
+            Copy Summary Text
+          </button>
+        </div>
+        <button id="btnNewSession" class="px-4 py-2 text-xs font-semibold rounded bg-ink text-surface hover:opacity-90 transition">
+          Start New Session
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN APPLICATION ENGINE (ES MODULE)                                   -->
+  <!-- ===================================================================== -->
+  <script type="module">
+    import {
+      PoseLandmarker,
+      FaceLandmarker,
+      FilesetResolver
+    } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+
+    // =========================================================================
+    // CONSTANTS & THEME TOKENS
+    // =========================================================================
+    const EMA_ALPHA = 0.25;
+    const HISTORY_LEN = 60;
+    const BEEP_COOLDOWN_MS = 8000;
+    const EYE_BREAK_SEC = 20 * 60;
+    const STORAGE_KEY = "axischeck_past_sessions_v2";
+
+    // FaceLandmarker 6-point eyelid contours for Eye Aspect Ratio (EAR)
+    const LEFT_EYE_IDX = [33, 160, 158, 133, 153, 144];
+    const RIGHT_EYE_IDX = [362, 385, 387, 263, 373, 380];
+
+    const COLORS = {
+      optimal: "#0D7A58",
+      warning: "#B86E00",
+      critical: "#D63218",
+      ink: "#121210",
+      muted: "#5E5E58",
+      hairline: "#D6D6D0",
+      canvas: "#F5F5F2",
+      surface: "#FFFFFF"
+    };
+
+    // =========================================================================
+    // APPLICATION STATE
+    // =========================================================================
+    const state = {
+      mode: "idle", // "idle" | "webcam" | "demo"
+      paused: false,
+      poseLandmarker: null,
+      faceLandmarker: null,
+      stream: null,
+      rafId: null,
+      lastVideoTime: -1,
+      lastFrameTs: performance.now(),
+      fps: 0,
+
+      // Calibrated neutral baseline
+      baseline: {
+        calibrated: false,
+        earShoulderDist: 0.21,
+        shoulderWidth: 0.34,
+        shoulderMidX: 0.50,
+        shoulderMidY: 0.62,
+        tiltDeg: 0,
+        ear: 0.30
+      },
+      calibrating: false,
+      calSamples: [],
+      autoCalPending: false,
+      autoCalSamples: [],
+
+      // EMA smoothed telemetry
+      ema: {
+        init: false,
+        earShoulderDist: 0.21,
+        shoulderWidth: 0.34,
+        shoulderMidX: 0.50,
+        shoulderMidY: 0.62,
+        tiltDeg: 0,
+        ear: 0.30,
+        score: 100,
+        eyeComfort: 100
+      },
+
+      // Ocular blink & fatigue tracking
+      eyeClosed: false,
+      eyeClosedStartTs: 0,
+      blinkTimestamps: [], // ms timestamps of blinks in last 60s
+      totalBlinks: 0,
+      squintDurationSec: 0,
+      eyeStrainActive: false,
+
+      // Audio & alert grace period
+      audioEnabled: true,
+      graceSec: 3,
+      badPostureTimerSec: 0,
+      lastBeepTs: 0,
+
+      // Demo mode simulation
+      simScenario: "optimal", // "optimal" | "techneck" | "upperback" | "eyefatigue"
+      simTime: 0,
+      simNextBlinkTs: 0,
+      simBlinkEndTs: 0,
+
+      // 60-second rolling chart data (1 Hz)
+      scoreHistory: [],
+      eyeHistory: [],
+      lastTickSec: 0,
+
+      // Session statistics & incident counters
+      sessionElapsedSec: 0,
+      sessionOptimalSec: 0,
+      sessionScoreSum: 0,
+      sessionSamples: 0,
+      sessionSaved: false,
+      timedGoalSec: 0, // 0 = Open Session
+      eyeBreakRemainingSec: EYE_BREAK_SEC,
+      incidents: {
+        cervical: 0,
+        back: 0,
+        tilt: 0,
+        proximity: 0,
+        eye: 0
+      },
+      incidentActive: {
+        cervical: false,
+        back: false,
+        tilt: false,
+        proximity: false,
+        eye: false
+      },
+      telemetryLog: []
+    };
+
+    // =========================================================================
+    // DOM REFERENCES
+    // =========================================================================
+    const dom = {
+      webcamVideo: document.getElementById("webcamVideo"),
+      overlayCanvas: document.getElementById("overlayCanvas"),
+      viewportContainer: document.getElementById("viewportContainer"),
+      historyChart: document.getElementById("historyChart"),
+
+      standbyOverlay: document.getElementById("standbyOverlay"),
+      loadingOverlay: document.getElementById("loadingOverlay"),
+      loadingText: document.getElementById("loadingText"),
+      calibrationOverlay: document.getElementById("calibrationOverlay"),
+      calibrationCount: document.getElementById("calibrationCount"),
+
+      hudStateBadge: document.getElementById("hudStateBadge"),
+      hudStateDot: document.getElementById("hudStateDot"),
+      hudStateText: document.getElementById("hudStateText"),
+      hudFpsBadge: document.getElementById("hudFpsBadge"),
+
+      engineStatusDot: document.getElementById("engineStatusDot"),
+      engineStatusText: document.getElementById("engineStatusText"),
+      activeModeTag: document.getElementById("activeModeTag"),
+      headerSessionTimer: document.getElementById("headerSessionTimer"),
+
+      statusBanner: document.getElementById("statusBanner"),
+      statusBannerText: document.getElementById("statusBannerText"),
+      bannerFallbackBtn: document.getElementById("bannerFallbackBtn"),
+      bannerDismissBtn: document.getElementById("bannerDismissBtn"),
+
+      btnToggleWebcam: document.getElementById("btnToggleWebcam"),
+      btnWebcamLabel: document.getElementById("btnWebcamLabel"),
+      btnToggleDemo: document.getElementById("btnToggleDemo"),
+      btnDemoLabel: document.getElementById("btnDemoLabel"),
+      standbyStartWebcam: document.getElementById("standbyStartWebcam"),
+      standbyStartDemo: document.getElementById("standbyStartDemo"),
+      btnCalibrate: document.getElementById("btnCalibrate"),
+      calibrationStatus: document.getElementById("calibrationStatus"),
+      demoScenarioBar: document.getElementById("demoScenarioBar"),
+      btnEndSummary: document.getElementById("btnEndSummary"),
+
+      metricScore: document.getElementById("metricScore"),
+      metricStatePill: document.getElementById("metricStatePill"),
+      metricScoreBar: document.getElementById("metricScoreBar"),
+      graceTimerReadout: document.getElementById("graceTimerReadout"),
+      chartScoreVal: document.getElementById("chartScoreVal"),
+      chartEyeVal: document.getElementById("chartEyeVal"),
+
+      valCervical: document.getElementById("valCervical"),
+      pillCervical: document.getElementById("pillCervical"),
+      barCervical: document.getElementById("barCervical"),
+
+      valBack: document.getElementById("valBack"),
+      pillBack: document.getElementById("pillBack"),
+      barBack: document.getElementById("barBack"),
+
+      valTilt: document.getElementById("valTilt"),
+      pillTilt: document.getElementById("pillTilt"),
+      barTilt: document.getElementById("barTilt"),
+
+      valProx: document.getElementById("valProx"),
+      pillProx: document.getElementById("pillProx"),
+      barProx: document.getElementById("barProx"),
+
+      valBlink: document.getElementById("valBlink"),
+      pillBlink: document.getElementById("pillBlink"),
+      barBlink: document.getElementById("barBlink"),
+
+      valEye: document.getElementById("valEye"),
+      pillEye: document.getElementById("pillEye"),
+      barEye: document.getElementById("barEye"),
+
+      toggleAudioAlerts: document.getElementById("toggleAudioAlerts"),
+      sliderGrace: document.getElementById("sliderGrace"),
+      valGrace: document.getElementById("valGrace"),
+      btnTestBeep: document.getElementById("btnTestBeep"),
+      timedSessionRemaining: document.getElementById("timedSessionRemaining"),
+      timedProgressWrap: document.getElementById("timedProgressWrap"),
+      timedProgressBar: document.getElementById("timedProgressBar"),
+      eyeBreakTimer: document.getElementById("eyeBreakTimer"),
+      btnResetEyeTimer: document.getElementById("btnResetEyeTimer"),
+      eyeBreakBanner: document.getElementById("eyeBreakBanner"),
+      btnAckEyeBreak: document.getElementById("btnAckEyeBreak"),
+
+      btnClearHistory: document.getElementById("btnClearHistory"),
+      pastSessionsEmpty: document.getElementById("pastSessionsEmpty"),
+      pastSessionsWrap: document.getElementById("pastSessionsWrap"),
+      pastSessionsBody: document.getElementById("pastSessionsBody"),
+
+      summaryModal: document.getElementById("summaryModal"),
+      btnCloseModal: document.getElementById("btnCloseModal"),
+      sumDuration: document.getElementById("sumDuration"),
+      sumAvgScore: document.getElementById("sumAvgScore"),
+      sumGrade: document.getElementById("sumGrade"),
+      sumBlinkRate: document.getElementById("sumBlinkRate"),
+      sumBreakdownText: document.getElementById("sumBreakdownText"),
+      sumOptimalBar: document.getElementById("sumOptimalBar"),
+      sumBadBar: document.getElementById("sumBadBar"),
+      incCervical: document.getElementById("incCervical"),
+      incBack: document.getElementById("incBack"),
+      incTilt: document.getElementById("incTilt"),
+      incProx: document.getElementById("incProx"),
+      incEye: document.getElementById("incEye"),
+      sumOcularVerdict: document.getElementById("sumOcularVerdict"),
+      sumRecommendations: document.getElementById("sumRecommendations"),
+      btnExportCsv: document.getElementById("btnExportCsv"),
+      btnCopySummary: document.getElementById("btnCopySummary"),
+      btnNewSession: document.getElementById("btnNewSession")
+    };
+
+    const overlayCtx = dom.overlayCanvas.getContext("2d");
+    const chartCtx = dom.historyChart.getContext("2d");
+
+    // =========================================================================
+    // WEB AUDIO API DUAL-TONE ACOUSTIC BEEP (RELIABLE GESTURE UNLOCK)
+    // =========================================================================
+    let audioCtx = null;
+
+    function unlockAudio() {
+      try {
+        if (!audioCtx) {
+          const AudioCtor = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtor) audioCtx = new AudioCtor();
+        }
+        if (audioCtx && audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+      } catch {
+        // Ignore browser audio restrictions
+      }
+    }
+
+    async function playAcousticBeep(force = false, isSuccess = false) {
+      if (!force && !state.audioEnabled) return;
+      const nowMs = performance.now();
+      if (!force && nowMs - state.lastBeepTs < BEEP_COOLDOWN_MS) return;
+      state.lastBeepTs = nowMs;
+
+      try {
+        unlockAudio();
+        if (!audioCtx) return;
+        if (audioCtx.state === "suspended") {
+          await audioCtx.resume();
+        }
+        const t = audioCtx.currentTime;
+
+        const playTone = (freq, startOffset, duration, peakGain = 0.22) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, t + startOffset);
+          gain.gain.setValueAtTime(0.0001, t + startOffset);
+          gain.gain.linearRampToValueAtTime(peakGain, t + startOffset + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + startOffset + duration);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(t + startOffset);
+          osc.stop(t + startOffset + duration + 0.03);
+        };
+
+        if (isSuccess) {
+          // Ascending completion chime (C5 -> E5 -> G5)
+          playTone(523.25, 0, 0.14, 0.20);
+          playTone(659.25, 0.12, 0.14, 0.20);
+          playTone(783.99, 0.24, 0.26, 0.22);
+        } else {
+          // Clear, subtle posture reminder beep (660 Hz E5 -> 523.25 Hz C5)
+          playTone(660.0, 0, 0.15, 0.24);
+          playTone(523.25, 0.14, 0.22, 0.24);
+        }
+      } catch {
+        // Ignore audio context errors
+      }
+    }
+
+    // =========================================================================
+    // HELPERS
+    // =========================================================================
+    function showBanner(msg, showFallback = false) {
+      dom.statusBannerText.textContent = msg;
+      dom.bannerFallbackBtn.classList.toggle("hidden", !showFallback);
+      dom.statusBanner.classList.remove("hidden");
+    }
+
+    function hideBanner() {
+      dom.statusBanner.classList.add("hidden");
+    }
+
+    function setEngineStatus(label, color) {
+      dom.engineStatusText.textContent = label;
+      dom.engineStatusDot.style.backgroundColor = color;
+    }
+
+    function formatHMS(sec) {
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = Math.floor(sec % 60);
+      return [h, m, s].map(v => String(v).padStart(2, "0")).join(":");
+    }
+
+    function formatMS(sec) {
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    }
+
+    function dist2D(a, b) {
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    }
+
+    function computeEyeAspectRatio(faceLandmarks, idx) {
+      const p1 = faceLandmarks[idx[0]];
+      const p2 = faceLandmarks[idx[1]];
+      const p3 = faceLandmarks[idx[2]];
+      const p4 = faceLandmarks[idx[3]];
+      const p5 = faceLandmarks[idx[4]];
+      const p6 = faceLandmarks[idx[5]];
+      if (!p1 || !p2 || !p3 || !p4 || !p5 || !p6) return null;
+      const horiz = dist2D(p1, p4);
+      if (horiz < 1e-5) return null;
+      return (dist2D(p2, p6) + dist2D(p3, p5)) / (2 * horiz);
+    }
+
+    // =========================================================================
+    // RESPONSIVE DPI-AWARE CANVAS SIZING
+    // =========================================================================
+    function resizeCanvases() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      const vp = dom.viewportContainer.getBoundingClientRect();
+      dom.overlayCanvas.width = Math.max(1, Math.floor(vp.width * dpr));
+      dom.overlayCanvas.height = Math.max(1, Math.floor(vp.height * dpr));
+      overlayCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const ch = dom.historyChart.parentElement.getBoundingClientRect();
+      dom.historyChart.width = Math.max(1, Math.floor(ch.width * dpr));
+      dom.historyChart.height = Math.max(1, Math.floor(ch.height * dpr));
+      chartCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      drawHistoryChart();
+    }
+
+    window.addEventListener("resize", resizeCanvases);
+
+    // =========================================================================
+    // MEDIAPIPE DUAL-MODEL INITIALIZATION (POSE + FACE)
+    // =========================================================================
+    // MediaPipe's C++/WASM runtime writes standard "INFO:" messages (such as
+    // XNNPACK CPU delegate creation) to stderr, which Emscripten forwards to
+    // console.error. Reroute those benign INFO logs to console.info while
+    // keeping genuine errors untouched.
+    const originalConsoleError = console.error.bind(console);
+    console.error = (...args) => {
+      const first = typeof args[0] === "string" ? args[0] : "";
+      if (
+        first.startsWith("INFO:") ||
+        first.includes("Created TensorFlow Lite XNNPACK delegate")
+      ) {
+        console.info(...args);
+        return;
+      }
+      originalConsoleError(...args);
+    };
+
+    async function createWithDelegateFallback(createFn, vision, baseConfig) {
+      try {
+        return await createFn(vision, {
+          ...baseConfig,
+          baseOptions: { ...baseConfig.baseOptions, delegate: "GPU" }
+        });
+      } catch {
+        return await createFn(vision, {
+          ...baseConfig,
+          baseOptions: { ...baseConfig.baseOptions, delegate: "CPU" }
+        });
+      }
+    }
+
+    async function initVisionModels() {
+      if (state.poseLandmarker && state.faceLandmarker) return;
+      dom.loadingOverlay.classList.remove("hidden");
+      setEngineStatus("LOADING WASM", COLORS.warning);
+
+      try {
+        dom.loadingText.textContent = "Loading MediaPipe WebAssembly Runtime...";
+        const vision = await FilesetResolver.forVisionTasks(
+          "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+        );
+
+        dom.loadingText.textContent = "Loading PoseLandmarker (Lite)...";
+        state.poseLandmarker = await createWithDelegateFallback(
+          PoseLandmarker.createFromOptions,
+          vision,
+          {
+            baseOptions: {
+              modelAssetPath:
+                "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task"
+            },
+            runningMode: "VIDEO",
+            numPoses: 1,
+            minPoseDetectionConfidence: 0.5,
+            minPosePresenceConfidence: 0.5,
+            minTrackingConfidence: 0.5
+          }
+        );
+
+        dom.loadingText.textContent = "Loading FaceLandmarker (Ocular EAR)...";
+        state.faceLandmarker = await createWithDelegateFallback(
+          FaceLandmarker.createFromOptions,
+          vision,
+          {
+            baseOptions: {
+              modelAssetPath:
+                "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task"
+            },
+            runningMode: "VIDEO",
+            numFaces: 1,
+            minFaceDetectionConfidence: 0.5,
+            minFacePresenceConfidence: 0.5,
+            minTrackingConfidence: 0.5
+          }
+        );
+
+        dom.loadingOverlay.classList.add("hidden");
+      } catch (err) {
+        dom.loadingOverlay.classList.add("hidden");
+        setEngineStatus("WASM ERROR", COLORS.critical);
+        showBanner(
+          "Could not initialize local WebAssembly vision models. Switch to Judge Demo Mode to evaluate all features.",
+          true
+        );
+        throw err;
+      }
+    }
+
+    // =========================================================================
+    // BIOMECHANICAL & OCULAR METRIC PIPELINE
+    // =========================================================================
+    function processTelemetry(poseLm, faceLm, nowMs, dtSec, syntheticEar = null) {
+      if (!poseLm) return null;
+
+      const nose = poseLm[0];
+      const lEar = poseLm[7];
+      const rEar = poseLm[8];
+      const lSh = poseLm[11];
+      const rSh = poseLm[12];
+      if (!nose || !lSh || !rSh) return null;
+
+      // 1. Shoulder Lateral Tilt (atan2)
+      const dx = rSh.x - lSh.x;
+      const dy = rSh.y - lSh.y;
+      let rawTilt = Math.abs(Math.atan2(dy, dx) * (180 / Math.PI));
+      if (rawTilt > 90) rawTilt = Math.abs(180 - rawTilt);
+
+      // 2. Shoulder Span, Midpoint & Ear-to-Shoulder Cervical Distance
+      const rawWidth = Math.max(0.05, Math.hypot(dx, dy));
+      const midX = (lSh.x + rSh.x) / 2;
+      const midY = (lSh.y + rSh.y) / 2;
+      const earY = lEar && rEar ? (lEar.y + rEar.y) / 2 : nose.y;
+      const rawEarShDist = Math.max(0.02, midY - earY);
+
+      // 3. Eye Aspect Ratio (EAR) & Eyelid Contours
+      let leftEyePts = null;
+      let rightEyePts = null;
+      let rawEar = state.ema.init ? state.ema.ear : state.baseline.ear;
+
+      if (syntheticEar !== null) {
+        rawEar = syntheticEar;
+      } else if (faceLm) {
+        const lPts = LEFT_EYE_IDX.map((i) => faceLm[i]).filter(Boolean);
+        const rPts = RIGHT_EYE_IDX.map((i) => faceLm[i]).filter(Boolean);
+        if (lPts.length === 6) leftEyePts = lPts;
+        if (rPts.length === 6) rightEyePts = rPts;
+
+        const lEarVal = computeEyeAspectRatio(faceLm, LEFT_EYE_IDX);
+        const rEarVal = computeEyeAspectRatio(faceLm, RIGHT_EYE_IDX);
+        if (lEarVal !== null && rEarVal !== null) {
+          rawEar = (lEarVal + rEarVal) / 2;
+        } else if (lEarVal !== null) {
+          rawEar = lEarVal;
+        } else if (rEarVal !== null) {
+          rawEar = rEarVal;
+        }
+      }
+
+      // Calibration sample collection (manual 3s or automatic 15-frame webcam start)
+      if (state.calibrating) {
+        state.calSamples.push({
+          earShoulderDist: rawEarShDist,
+          shoulderWidth: rawWidth,
+          shoulderMidX: midX,
+          shoulderMidY: midY,
+          tiltDeg: rawTilt,
+          ear: rawEar
+        });
+      } else if (state.autoCalPending) {
+        state.autoCalSamples.push({
+          earShoulderDist: rawEarShDist,
+          shoulderWidth: rawWidth,
+          shoulderMidX: midX,
+          shoulderMidY: midY,
+          tiltDeg: rawTilt,
+          ear: rawEar
+        });
+        if (state.autoCalSamples.length >= 15) {
+          const n = state.autoCalSamples.length;
+          const avg = (fn) => state.autoCalSamples.reduce((a, b) => a + fn(b), 0) / n;
+          state.baseline = {
+            calibrated: true,
+            earShoulderDist: avg((s) => s.earShoulderDist),
+            shoulderWidth: avg((s) => s.shoulderWidth),
+            shoulderMidX: avg((s) => s.shoulderMidX),
+            shoulderMidY: avg((s) => s.shoulderMidY),
+            tiltDeg: avg((s) => s.tiltDeg),
+            ear: Math.max(0.18, avg((s) => s.ear))
+          };
+          state.autoCalPending = false;
+          dom.calibrationStatus.textContent = "Baseline: Auto-Calibrated";
+          dom.calibrationStatus.style.color = COLORS.optimal;
+        }
+      }
+
+      // Exponential Moving Average (EMA, alpha = 0.25)
+      if (!state.ema.init) {
+        state.ema.earShoulderDist = rawEarShDist;
+        state.ema.shoulderWidth = rawWidth;
+        state.ema.shoulderMidX = midX;
+        state.ema.shoulderMidY = midY;
+        state.ema.tiltDeg = rawTilt;
+        state.ema.ear = rawEar;
+        state.ema.init = true;
+      } else {
+        state.ema.earShoulderDist = EMA_ALPHA * rawEarShDist + (1 - EMA_ALPHA) * state.ema.earShoulderDist;
+        state.ema.shoulderWidth = EMA_ALPHA * rawWidth + (1 - EMA_ALPHA) * state.ema.shoulderWidth;
+        state.ema.shoulderMidX = EMA_ALPHA * midX + (1 - EMA_ALPHA) * state.ema.shoulderMidX;
+        state.ema.shoulderMidY = EMA_ALPHA * midY + (1 - EMA_ALPHA) * state.ema.shoulderMidY;
+        state.ema.tiltDeg = EMA_ALPHA * rawTilt + (1 - EMA_ALPHA) * state.ema.tiltDeg;
+        state.ema.ear = EMA_ALPHA * rawEar + (1 - EMA_ALPHA) * state.ema.ear;
+      }
+
+      // Blink detection (uses rawEar for crisp blink edge detection)
+      const blinkThresh = state.baseline.ear * 0.72;
+      if (rawEar < blinkThresh) {
+        if (!state.eyeClosed) {
+          state.eyeClosed = true;
+          state.eyeClosedStartTs = nowMs;
+        } else if (nowMs - state.eyeClosedStartTs > 450) {
+          state.squintDurationSec += dtSec;
+        }
+      } else {
+        if (state.eyeClosed) {
+          const closedMs = nowMs - state.eyeClosedStartTs;
+          if (closedMs >= 45 && closedMs <= 450) {
+            state.blinkTimestamps.push(nowMs);
+            state.totalBlinks += 1;
+          }
+          state.eyeClosed = false;
+        }
+        state.squintDurationSec = Math.max(0, state.squintDurationSec - dtSec * 1.5);
+      }
+
+      // Prune blinks older than 60s
+      while (state.blinkTimestamps.length > 0 && nowMs - state.blinkTimestamps[0] > 60000) {
+        state.blinkTimestamps.shift();
+      }
+
+      // Calculate Blink Rate (BPM)
+      const windowSec = Math.max(10, Math.min(60, state.sessionElapsedSec || 10));
+      const blinkRate = Math.round((state.blinkTimestamps.length / windowSec) * 60);
+
+      // Metric 1: Cervical Drop (%)
+      const cervicalDropPct = ((state.baseline.earShoulderDist - state.ema.earShoulderDist) / state.baseline.earShoulderDist) * 100;
+
+      // Metric 2: Upper Back & Spine Alignment (%) with forgiving ergonomic deadzones
+      const rawWidthContraction = Math.max(0, ((state.baseline.shoulderWidth - state.ema.shoulderWidth) / state.baseline.shoulderWidth) * 100);
+      const widthContractionPct = Math.max(0, rawWidthContraction - 8);
+      const shoulderVerticalDriftPct = Math.max(0, Math.abs(state.ema.shoulderMidY - state.baseline.shoulderMidY) - 0.06) * 85;
+      const lateralSpineLeanPct = Math.max(0, Math.abs(state.ema.shoulderMidX - state.baseline.shoulderMidX) - 0.08) * 95;
+      const backPenaltyTotal = widthContractionPct * 1.45 + shoulderVerticalDriftPct * 0.75 + lateralSpineLeanPct * 0.9;
+      const backAlignmentPct = Math.max(0, Math.min(100, 100 - backPenaltyTotal));
+
+      // Metric 3: Shoulder Tilt (deg) relative to calibrated baseline
+      const tiltDelta = Math.max(0, Math.abs(state.ema.tiltDeg - state.baseline.tiltDeg));
+
+      // Metric 4: Screen Proximity (%)
+      const proximityPct = ((state.ema.shoulderWidth - state.baseline.shoulderWidth) / state.baseline.shoulderWidth) * 100;
+
+      // Metric 5: Eye Strain & Comfort Index
+      const lowBlinkFlag = state.sessionElapsedSec >= 35 && blinkRate < 8;
+      const demoEyeFlag = state.mode === "demo" && state.simScenario === "eyefatigue";
+      const squintFlag = state.squintDurationSec > 3.0;
+      state.eyeStrainActive = lowBlinkFlag || squintFlag || demoEyeFlag;
+
+      let rawEyeComfort = 100;
+      if (lowBlinkFlag || demoEyeFlag) rawEyeComfort -= 32;
+      else if (blinkRate < 12 && state.sessionElapsedSec >= 25) rawEyeComfort -= 10;
+      if (squintFlag) rawEyeComfort -= 24;
+      rawEyeComfort = Math.max(20, Math.min(100, rawEyeComfort));
+      state.ema.eyeComfort = EMA_ALPHA * rawEyeComfort + (1 - EMA_ALPHA) * state.ema.eyeComfort;
+
+      // Metric 6: Composite Ergonomic Score (0 - 100) with realistic consumer deadzones
+      const pCervical = Math.max(0, cervicalDropPct - 8.0) * 1.15;
+      const pBack = Math.max(0, (100 - backAlignmentPct) - 5.0) * 0.55;
+      const pTilt = Math.max(0, tiltDelta - 5.0) * 1.4;
+      const pProx = Math.max(0, proximityPct - 14.0) * 0.85;
+      const pEye = (100 - state.ema.eyeComfort) * 0.25;
+
+      const rawScore = Math.max(0, Math.min(100, 100 - pCervical - pBack - pTilt - pProx - pEye));
+      state.ema.score = EMA_ALPHA * rawScore + (1 - EMA_ALPHA) * state.ema.score;
+      const score = Math.round(state.ema.score);
+
+      // Status Classification
+      let status = "OPTIMAL";
+      let color = COLORS.optimal;
+      if (score < 62 || state.eyeStrainActive) {
+        status = score < 62 ? "POSTURE ALERT" : "EYE STRAIN";
+        color = COLORS.critical;
+      } else if (score < 80) {
+        status = "WARNING";
+        color = COLORS.warning;
+      }
+
+      return {
+        nose,
+        lEar,
+        rEar,
+        lSh,
+        rSh,
+        midSh: { x: midX, y: midY },
+        leftEyePts,
+        rightEyePts,
+        cervicalDropPct,
+        backAlignmentPct,
+        tiltDeg: state.ema.tiltDeg,
+        proximityPct,
+        blinkRate,
+        ear: state.ema.ear,
+        eyeComfort: Math.round(state.ema.eyeComfort),
+        eyeStrain: state.eyeStrainActive,
+        score,
+        status,
+        color
+      };
+    }
+
+    // =========================================================================
+    // TECHNICAL HUD & WIREFRAME RENDERER
+    // =========================================================================
+    function drawViewportOverlay(bio, isMirrored, isDemo) {
+      const w = dom.viewportContainer.clientWidth;
+      const h = dom.viewportContainer.clientHeight;
+      overlayCtx.clearRect(0, 0, w, h);
+
+      // Demo Mode Architectural Grid
+      if (isDemo) {
+        overlayCtx.fillStyle = "#EFEFE9";
+        overlayCtx.fillRect(0, 0, w, h);
+        overlayCtx.strokeStyle = "#E0E0D8";
+        overlayCtx.lineWidth = 1;
+        overlayCtx.beginPath();
+        for (let x = 0; x <= w; x += 32) {
+          overlayCtx.moveTo(x, 0);
+          overlayCtx.lineTo(x, h);
+        }
+        for (let y = 0; y <= h; y += 32) {
+          overlayCtx.moveTo(0, y);
+          overlayCtx.lineTo(w, y);
+        }
+        overlayCtx.stroke();
+      }
+
+      if (!bio) return;
+
+      const mapPt = (pt) => ({
+        x: (isMirrored ? 1 - pt.x : pt.x) * w,
+        y: pt.y * h
+      });
+
+      const nose = mapPt(bio.nose);
+      const lEar = bio.lEar ? mapPt(bio.lEar) : null;
+      const rEar = bio.rEar ? mapPt(bio.rEar) : null;
+      const lSh = mapPt(bio.lSh);
+      const rSh = mapPt(bio.rSh);
+      const midSh = mapPt(bio.midSh);
+
+      // Demo Mode Wireframe Torso & Head + Eye Blink Indicator
+      if (isDemo) {
+        const shSpan = Math.hypot(rSh.x - lSh.x, rSh.y - lSh.y);
+        const headR = Math.max(24, shSpan * 0.24);
+
+        // Torso wireframe
+        overlayCtx.strokeStyle = "#B0B0A8";
+        overlayCtx.lineWidth = 1.5;
+        overlayCtx.beginPath();
+        overlayCtx.moveTo(lSh.x, lSh.y);
+        overlayCtx.lineTo(lSh.x + 14, h * 0.93);
+        overlayCtx.lineTo(rSh.x - 14, h * 0.93);
+        overlayCtx.lineTo(rSh.x, rSh.y);
+        overlayCtx.stroke();
+
+        // Head circle
+        overlayCtx.beginPath();
+        overlayCtx.arc(nose.x, nose.y - headR * 0.12, headR, 0, Math.PI * 2);
+        overlayCtx.stroke();
+
+        // Animated Eyes on Wireframe
+        const eyeY = nose.y - headR * 0.24;
+        const eyeDx = headR * 0.36;
+        const eyeOpenH = state.eyeClosed ? 1.5 : Math.max(2.5, (bio.ear / 0.32) * 7.5);
+        overlayCtx.strokeStyle = bio.eyeStrain ? COLORS.critical : COLORS.optimal;
+        overlayCtx.lineWidth = 1.75;
+
+        [nose.x - eyeDx, nose.x + eyeDx].forEach((ex) => {
+          overlayCtx.beginPath();
+          overlayCtx.ellipse(ex, eyeY, 8, eyeOpenH, 0, 0, Math.PI * 2);
+          overlayCtx.stroke();
+        });
+      }
+
+      // 1. Horizontal & Vertical Neutral Datum Lines
+      overlayCtx.save();
+      overlayCtx.setLineDash([4, 4]);
+      overlayCtx.strokeStyle = "rgba(18, 18, 16, 0.32)";
+      overlayCtx.lineWidth = 1.25;
+
+      // Horizontal shoulder datum
+      overlayCtx.beginPath();
+      overlayCtx.moveTo(Math.min(lSh.x, rSh.x) - 32, midSh.y);
+      overlayCtx.lineTo(Math.max(lSh.x, rSh.x) + 32, midSh.y);
+      overlayCtx.stroke();
+
+      // Calibrated vertical spine axis
+      const calX = (isMirrored ? 1 - state.baseline.shoulderMidX : state.baseline.shoulderMidX) * w;
+      overlayCtx.beginPath();
+      overlayCtx.moveTo(calX, h * 0.92);
+      overlayCtx.lineTo(calX, nose.y - 45);
+      overlayCtx.stroke();
+      overlayCtx.restore();
+
+      // 2. Shoulder Axis Vector
+      overlayCtx.strokeStyle = bio.color;
+      overlayCtx.lineWidth = 2.5;
+      overlayCtx.beginPath();
+      overlayCtx.moveTo(lSh.x, lSh.y);
+      overlayCtx.lineTo(rSh.x, rSh.y);
+      overlayCtx.stroke();
+
+      // 3. Ear-to-Shoulder & Spine Vectors
+      overlayCtx.lineWidth = 1.75;
+      if (lEar) {
+        overlayCtx.beginPath();
+        overlayCtx.moveTo(lEar.x, lEar.y);
+        overlayCtx.lineTo(lSh.x, lSh.y);
+        overlayCtx.stroke();
+      }
+      if (rEar) {
+        overlayCtx.beginPath();
+        overlayCtx.moveTo(rEar.x, rEar.y);
+        overlayCtx.lineTo(rSh.x, rSh.y);
+        overlayCtx.stroke();
+      }
+
+      // Spine centerline
+      overlayCtx.strokeStyle = COLORS.ink;
+      overlayCtx.lineWidth = 1.5;
+      overlayCtx.beginPath();
+      overlayCtx.moveTo(midSh.x, h * 0.90);
+      overlayCtx.lineTo(midSh.x, midSh.y);
+      overlayCtx.lineTo(nose.x, nose.y);
+      overlayCtx.stroke();
+
+      // 4. Webcam Eye Landmark Contours
+      if (bio.leftEyePts && bio.rightEyePts) {
+        overlayCtx.strokeStyle = bio.eyeStrain ? COLORS.critical : COLORS.optimal;
+        overlayCtx.lineWidth = 1.5;
+        [bio.leftEyePts, bio.rightEyePts].forEach((pts) => {
+          overlayCtx.beginPath();
+          pts.forEach((p, idx) => {
+            const mp = mapPt(p);
+            if (idx === 0) overlayCtx.moveTo(mp.x, mp.y);
+            else overlayCtx.lineTo(mp.x, mp.y);
+          });
+          overlayCtx.closePath();
+          overlayCtx.stroke();
+        });
+      }
+
+      // 5. Landmark Crosshair Nodes
+      const nodes = [nose, lSh, rSh, midSh];
+      if (lEar) nodes.push(lEar);
+      if (rEar) nodes.push(rEar);
+
+      nodes.forEach((pt) => {
+        overlayCtx.fillStyle = COLORS.surface;
+        overlayCtx.strokeStyle = bio.color;
+        overlayCtx.lineWidth = 2;
+        overlayCtx.beginPath();
+        overlayCtx.arc(pt.x, pt.y, 4, 0, Math.PI * 2);
+        overlayCtx.fill();
+        overlayCtx.stroke();
+      });
+
+      // 6. On-Canvas Live Instrumentation Tag
+      const tag = `TILT ${bio.tiltDeg.toFixed(1)}° | BACK ${bio.backAlignmentPct.toFixed(0)}% | EAR ${bio.ear.toFixed(2)}`;
+      overlayCtx.font = '600 11px "JetBrains Mono", monospace';
+      const tw = overlayCtx.measureText(tag).width;
+      const bx = Math.max(10, Math.min(w - tw - 22, midSh.x - tw / 2 - 6));
+      const by = Math.min(h - 28, midSh.y + 18);
+
+      overlayCtx.fillStyle = "rgba(255, 255, 255, 0.94)";
+      overlayCtx.strokeStyle = COLORS.hairline;
+      overlayCtx.lineWidth = 1;
+      overlayCtx.fillRect(bx, by, tw + 12, 22);
+      overlayCtx.strokeRect(bx, by, tw + 12, 22);
+      overlayCtx.fillStyle = COLORS.ink;
+      overlayCtx.fillText(tag, bx + 6, by + 15);
+    }
+
+    // =========================================================================
+    // JUDGE DEMO MODE SYNTHETIC GENERATOR
+    // =========================================================================
+    function generateDemoFrame(nowMs, t) {
+      let drop = 0;
+      let widthDelta = 0;
+      let tiltRad = 0.01;
+      let lateralShift = 0;
+      let targetEar = 0.30;
+      let blinkIntervalMs = 3400; // ~17.6 blinks/min (healthy)
+
+      if (state.simScenario === "techneck") {
+        drop = 0.075;
+        widthDelta = 0.055; // leaning closer to monitor
+        tiltRad = 0.09;
+        targetEar = 0.28;
+      } else if (state.simScenario === "upperback") {
+        drop = 0.04;
+        widthDelta = -0.075; // shoulder rounding contraction
+        tiltRad = 0.16;
+        lateralShift = 0.065;
+        targetEar = 0.29;
+      } else if (state.simScenario === "eyefatigue") {
+        drop = 0.015;
+        widthDelta = 0.02;
+        tiltRad = 0.03;
+        targetEar = 0.21; // squinting
+        blinkIntervalMs = 12000; // ~5 blinks/min (severe low blink)
+      }
+
+      // Synthetic blink scheduler
+      if (nowMs >= state.simNextBlinkTs) {
+        state.simBlinkEndTs = nowMs + 140;
+        state.simNextBlinkTs = nowMs + blinkIntervalMs + (Math.random() * 600 - 300);
+      }
+      const syntheticEar = nowMs <= state.simBlinkEndTs ? 0.11 : targetEar + Math.sin(t * 1.7) * 0.008;
+
+      const breath = Math.sin(t * 2.0) * 0.003;
+      const sway = Math.sin(t * 0.85) * 0.005;
+
+      const halfSpan = (0.34 + widthDelta) / 2;
+      const midX = 0.50 + lateralShift + sway;
+      const midY = 0.62 + breath;
+
+      const dx = Math.cos(tiltRad) * halfSpan;
+      const dy = Math.sin(tiltRad) * halfSpan;
+
+      const lSh = { x: midX - dx, y: midY - dy };
+      const rSh = { x: midX + dx, y: midY + dy };
+
+      const earY = midY - (0.21 - drop) + breath;
+      const noseX = midX + sway * 1.2;
+      const earSpan = 0.068 + Math.max(0, widthDelta * 0.2);
+
+      const poseLm = [];
+      poseLm[0] = { x: noseX, y: earY - 0.01 };
+      poseLm[7] = { x: noseX - earSpan, y: earY };
+      poseLm[8] = { x: noseX + earSpan, y: earY };
+      poseLm[11] = lSh;
+      poseLm[12] = rSh;
+
+      return { poseLm, syntheticEar };
+    }
+
+    // =========================================================================
+    // 60-SECOND ROLLING DUAL-LINE CHART
+    // =========================================================================
+    function drawHistoryChart() {
+      const w = dom.historyChart.parentElement.clientWidth;
+      const h = dom.historyChart.parentElement.clientHeight;
+      chartCtx.clearRect(0, 0, w, h);
+
+      const padL = 32;
+      const padR = 10;
+      const padT = 10;
+      const padB = 20;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+      const yFor = (v) => padT + plotH - (v / 100) * plotH;
+
+      // Background
+      chartCtx.fillStyle = COLORS.canvas;
+      chartCtx.fillRect(padL, padT, plotW, plotH);
+
+      // Threshold bands & gridlines
+      [100, 82, 62, 0].forEach((val) => {
+        const y = yFor(val);
+        chartCtx.save();
+        if (val === 82 || val === 62) {
+          chartCtx.setLineDash([4, 4]);
+          chartCtx.strokeStyle = val === 82 ? "rgba(13, 122, 88, 0.45)" : "rgba(214, 50, 24, 0.45)";
+        } else {
+          chartCtx.strokeStyle = COLORS.hairline;
+        }
+        chartCtx.lineWidth = 1;
+        chartCtx.beginPath();
+        chartCtx.moveTo(padL, y);
+        chartCtx.lineTo(padL + plotW, y);
+        chartCtx.stroke();
+        chartCtx.restore();
+
+        chartCtx.fillStyle = COLORS.muted;
+        chartCtx.font = '500 10px "JetBrains Mono", monospace';
+        chartCtx.textAlign = "right";
+        chartCtx.fillText(String(val), padL - 6, y + 3);
+      });
+
+      chartCtx.fillStyle = COLORS.muted;
+      chartCtx.font = '500 10px "JetBrains Mono", monospace';
+      chartCtx.textAlign = "left";
+      chartCtx.fillText("-60s", padL, h - 4);
+      chartCtx.textAlign = "right";
+      chartCtx.fillText("NOW", padL + plotW, h - 4);
+
+      // Dashed Eye Comfort Index Line
+      if (state.eyeHistory.length >= 2) {
+        chartCtx.save();
+        chartCtx.setLineDash([4, 3]);
+        chartCtx.strokeStyle = COLORS.muted;
+        chartCtx.lineWidth = 1.5;
+        chartCtx.beginPath();
+        state.eyeHistory.forEach((v, i) => {
+          const x = padL + (i / (HISTORY_LEN - 1)) * plotW;
+          const y = yFor(v);
+          if (i === 0) chartCtx.moveTo(x, y);
+          else chartCtx.lineTo(x, y);
+        });
+        chartCtx.stroke();
+        chartCtx.restore();
+      }
+
+      // Solid Composite Ergonomic Score Line
+      if (state.scoreHistory.length >= 2) {
+        const lastVal = state.scoreHistory[state.scoreHistory.length - 1];
+        const strokeCol = lastVal >= 82 ? COLORS.optimal : lastVal >= 62 ? COLORS.warning : COLORS.critical;
+        chartCtx.strokeStyle = strokeCol;
+        chartCtx.lineWidth = 2;
+        chartCtx.beginPath();
+        state.scoreHistory.forEach((v, i) => {
+          const x = padL + (i / (HISTORY_LEN - 1)) * plotW;
+          const y = yFor(v);
+          if (i === 0) chartCtx.moveTo(x, y);
+          else chartCtx.lineTo(x, y);
+        });
+        chartCtx.stroke();
+
+        const lx = padL + ((state.scoreHistory.length - 1) / (HISTORY_LEN - 1)) * plotW;
+        chartCtx.fillStyle = strokeCol;
+        chartCtx.beginPath();
+        chartCtx.arc(lx, yFor(lastVal), 3.5, 0, Math.PI * 2);
+        chartCtx.fill();
+      }
+    }
+
+    // =========================================================================
+    // LIVE UI UPDATE & INCIDENT / AUDIO ENGINE
+    // =========================================================================
+    function setMetricCard(pillEl, barEl, level, pctWidth) {
+      const col = level === "critical" ? COLORS.critical : level === "warning" ? COLORS.warning : COLORS.optimal;
+      const label = level === "critical" ? "ALERT" : level === "warning" ? "WARN" : "OK";
+      pillEl.textContent = label;
+      pillEl.style.color = col;
+      barEl.style.backgroundColor = col;
+      barEl.style.width = `${Math.max(0, Math.min(100, pctWidth))}%`;
+    }
+
+    function updateDashboard(bio, dtSec) {
+      if (!bio) return;
+
+      // Composite Score
+      dom.metricScore.textContent = bio.score;
+      dom.chartScoreVal.textContent = `${bio.score}`;
+      dom.chartEyeVal.textContent = `${bio.eyeComfort}`;
+      dom.metricScoreBar.style.width = `${bio.score}%`;
+      dom.metricScoreBar.style.backgroundColor = bio.color;
+
+      dom.metricStatePill.textContent = bio.status;
+      dom.metricStatePill.style.color = bio.color;
+      dom.metricStatePill.style.borderColor = bio.color;
+
+      dom.hudStateText.textContent = bio.status;
+      dom.hudStateDot.style.backgroundColor = bio.color;
+      dom.hudFpsBadge.textContent = `${state.fps} FPS · EAR ${bio.ear.toFixed(2)}`;
+
+      // 1. Cervical Drop
+      dom.valCervical.textContent = `${bio.cervicalDropPct >= 0 ? "+" : ""}${bio.cervicalDropPct.toFixed(1)}%`;
+      const cLevel = bio.cervicalDropPct > 22 ? "critical" : bio.cervicalDropPct > 12 ? "warning" : "optimal";
+      setMetricCard(dom.pillCervical, dom.barCervical, cLevel, Math.max(0, bio.cervicalDropPct) * 2.6);
+
+      // 2. Upper Back / Spine
+      dom.valBack.textContent = `${bio.backAlignmentPct.toFixed(0)}%`;
+      const bLevel = bio.backAlignmentPct < 65 ? "critical" : bio.backAlignmentPct < 82 ? "warning" : "optimal";
+      setMetricCard(dom.pillBack, dom.barBack, bLevel, bio.backAlignmentPct);
+
+      // 3. Shoulder Tilt
+      dom.valTilt.textContent = `${bio.tiltDeg.toFixed(1)}°`;
+      const tLevel = bio.tiltDeg > 11 ? "critical" : bio.tiltDeg > 6.5 ? "warning" : "optimal";
+      setMetricCard(dom.pillTilt, dom.barTilt, tLevel, (bio.tiltDeg / 18) * 100);
+
+      // 4. Screen Proximity
+      dom.valProx.textContent = `${bio.proximityPct >= 0 ? "+" : ""}${bio.proximityPct.toFixed(1)}%`;
+      const pLevel = bio.proximityPct > 24 ? "critical" : bio.proximityPct > 15 ? "warning" : "optimal";
+      setMetricCard(dom.pillProx, dom.barProx, pLevel, Math.max(0, bio.proximityPct) * 2.8);
+
+      // 5. Blink Rate
+      dom.valBlink.textContent = `${bio.blinkRate} /m`;
+      const blLevel = bio.eyeStrain ? "critical" : bio.blinkRate < 12 && state.sessionElapsedSec >= 15 ? "warning" : "optimal";
+      setMetricCard(dom.pillBlink, dom.barBlink, blLevel, (bio.blinkRate / 22) * 100);
+
+      // 6. Eye Strain
+      dom.valEye.textContent = bio.eyeStrain ? "STRAIN" : "COMFORT";
+      dom.valEye.style.color = bio.eyeStrain ? COLORS.critical : COLORS.optimal;
+      setMetricCard(dom.pillEye, dom.barEye, bio.eyeStrain ? "critical" : "optimal", bio.eyeComfort);
+
+      // Grace Period & Acoustic Beep Trigger
+      const isBadPosture = bio.score < 68 || cLevel === "critical" || bLevel === "critical" || tLevel === "critical";
+      if (isBadPosture || bio.eyeStrain) {
+        state.badPostureTimerSec += dtSec;
+        if (state.badPostureTimerSec >= state.graceSec) {
+          playAcousticBeep(false);
+        }
+      } else {
+        state.badPostureTimerSec = Math.max(0, state.badPostureTimerSec - dtSec * 2);
+      }
+
+      dom.graceTimerReadout.textContent = `${state.badPostureTimerSec.toFixed(1)}s / ${state.graceSec.toFixed(1)}s`;
+      dom.graceTimerReadout.style.color =
+        state.badPostureTimerSec >= state.graceSec ? COLORS.critical : COLORS.ink;
+
+      // Incident Edge Counters (count once per sustained episode)
+      const trackIncident = (key, condition) => {
+        if (condition && !state.incidentActive[key]) {
+          state.incidentActive[key] = true;
+          state.incidents[key] += 1;
+        } else if (!condition) {
+          state.incidentActive[key] = false;
+        }
+      };
+
+      if (state.badPostureTimerSec >= state.graceSec) {
+        trackIncident("cervical", cLevel === "critical");
+        trackIncident("back", bLevel === "critical");
+        trackIncident("tilt", tLevel === "critical");
+        trackIncident("proximity", pLevel === "critical");
+        trackIncident("eye", bio.eyeStrain);
+      } else {
+        Object.keys(state.incidentActive).forEach((k) => (state.incidentActive[k] = false));
+      }
+
+      // 1-Hz Session Tick & Chart Sampling
+      const nowSec = Math.floor(performance.now() / 1000);
+      if (nowSec !== state.lastTickSec) {
+        state.lastTickSec = nowSec;
+        state.sessionElapsedSec += 1;
+        state.sessionScoreSum += bio.score;
+        state.sessionSamples += 1;
+        if (bio.score >= 80 && !bio.eyeStrain) {
+          state.sessionOptimalSec += 1;
+        }
+
+        dom.headerSessionTimer.textContent = formatHMS(state.sessionElapsedSec);
+
+        // Timed Study Session Countdown
+        if (state.timedGoalSec > 0) {
+          const remaining = Math.max(0, state.timedGoalSec - state.sessionElapsedSec);
+          const pct = Math.min(100, (state.sessionElapsedSec / state.timedGoalSec) * 100);
+          dom.timedSessionRemaining.textContent = `${formatMS(remaining)} left`;
+          dom.timedProgressBar.style.width = `${pct}%`;
+          if (remaining === 0) {
+            playAcousticBeep(true, true);
+            openSummaryModal();
+            return;
+          }
+        }
+
+        // 20-20-20 Eye Break Countdown
+        if (state.eyeBreakRemainingSec > 0) {
+          state.eyeBreakRemainingSec -= 1;
+          dom.eyeBreakTimer.textContent = formatMS(state.eyeBreakRemainingSec);
+          if (state.eyeBreakRemainingSec === 0) {
+            dom.eyeBreakBanner.classList.remove("hidden");
+            playAcousticBeep(true);
+          }
+        }
+
+        // Rolling 60s buffers
+        state.scoreHistory.push(bio.score);
+        state.eyeHistory.push(bio.eyeComfort);
+        if (state.scoreHistory.length > HISTORY_LEN) state.scoreHistory.shift();
+        if (state.eyeHistory.length > HISTORY_LEN) state.eyeHistory.shift();
+        drawHistoryChart();
+
+        // Append CSV telemetry log row
+        state.telemetryLog.push({
+          timestamp: new Date().toISOString(),
+          score: bio.score,
+          eyeComfort: bio.eyeComfort,
+          cervicalDropPct: bio.cervicalDropPct.toFixed(2),
+          backAlignmentPct: bio.backAlignmentPct.toFixed(2),
+          shoulderTiltDeg: bio.tiltDeg.toFixed(2),
+          screenProximityPct: bio.proximityPct.toFixed(2),
+          blinkRateBpm: bio.blinkRate,
+          ear: bio.ear.toFixed(3),
+          status: bio.status
+        });
+      }
+    }
+
+    // =========================================================================
+    // MAIN ANIMATION LOOP
+    // =========================================================================
+    function renderLoop(now) {
+      if (state.mode === "idle" || state.paused) return;
+
+      const dtMs = Math.max(1, now - state.lastFrameTs);
+      const dtSec = Math.min(0.2, dtMs / 1000);
+      state.lastFrameTs = now;
+      state.fps = Math.round(0.9 * state.fps + 0.1 * (1000 / dtMs));
+
+      if (state.mode === "webcam" && state.poseLandmarker && dom.webcamVideo.readyState >= 2) {
+        if (dom.webcamVideo.currentTime !== state.lastVideoTime) {
+          state.lastVideoTime = dom.webcamVideo.currentTime;
+          const poseRes = state.poseLandmarker.detectForVideo(dom.webcamVideo, now);
+          const faceRes = state.faceLandmarker
+            ? state.faceLandmarker.detectForVideo(dom.webcamVideo, now)
+            : null;
+
+          const poseLm = poseRes.landmarks && poseRes.landmarks[0] ? poseRes.landmarks[0] : null;
+          const faceLm = faceRes && faceRes.faceLandmarks && faceRes.faceLandmarks[0] ? faceRes.faceLandmarks[0] : null;
+
+          const bio = processTelemetry(poseLm, faceLm, now, dtSec, null);
+          drawViewportOverlay(bio, true, false);
+          updateDashboard(bio, dtSec);
+        }
+      } else if (state.mode === "demo") {
+        state.simTime += dtSec;
+        const { poseLm, syntheticEar } = generateDemoFrame(now, state.simTime);
+        const bio = processTelemetry(poseLm, null, now, dtSec, syntheticEar);
+        drawViewportOverlay(bio, false, true);
+        updateDashboard(bio, dtSec);
+      }
+
+      state.rafId = requestAnimationFrame(renderLoop);
+    }
+
+    // =========================================================================
+    // MODE CONTROLLERS
+    // =========================================================================
+    function stopAllModes() {
+      if (state.rafId) {
+        cancelAnimationFrame(state.rafId);
+        state.rafId = null;
+      }
+      if (state.stream) {
+        state.stream.getTracks().forEach((t) => t.stop());
+        state.stream = null;
+      }
+      dom.webcamVideo.srcObject = null;
+      dom.webcamVideo.classList.add("hidden");
+      dom.standbyOverlay.classList.remove("hidden");
+      dom.hudStateBadge.classList.add("hidden");
+      dom.hudFpsBadge.classList.add("hidden");
+      dom.demoScenarioBar.classList.add("hidden");
+      dom.btnCalibrate.disabled = true;
+
+      state.mode = "idle";
+      state.paused = false;
+      dom.btnWebcamLabel.textContent = "Start Webcam";
+      dom.btnDemoLabel.textContent = "Judge Demo Mode";
+      dom.activeModeTag.textContent = "IDLE";
+      setEngineStatus("STANDBY", COLORS.muted);
+      overlayCtx.clearRect(0, 0, dom.overlayCanvas.width, dom.overlayCanvas.height);
+    }
+
+    async function startWebcamMode() {
+      unlockAudio();
+      hideBanner();
+      stopAllModes();
+
+      try {
+        await initVisionModels();
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" },
+          audio: false
+        });
+
+        state.stream = stream;
+        dom.webcamVideo.srcObject = stream;
+        await dom.webcamVideo.play();
+
+        state.mode = "webcam";
+        state.paused = false;
+        state.ema.init = false;
+        state.autoCalPending = true;
+        state.autoCalSamples = [];
+        dom.calibrationStatus.textContent = "Auto-calibrating...";
+        dom.calibrationStatus.style.color = COLORS.warning;
+
+        dom.standbyOverlay.classList.add("hidden");
+        dom.webcamVideo.classList.remove("hidden");
+        dom.hudStateBadge.classList.remove("hidden");
+        dom.hudFpsBadge.classList.remove("hidden");
+        dom.btnCalibrate.disabled = false;
+
+        dom.btnWebcamLabel.textContent = "Stop Webcam";
+        dom.activeModeTag.textContent = "LIVE WEBCAM (WASM)";
+        setEngineStatus("ACTIVE · LOCAL", COLORS.optimal);
+
+        state.lastFrameTs = performance.now();
+        state.rafId = requestAnimationFrame(renderLoop);
+      } catch (err) {
+        stopAllModes();
+        const denied = err && (err.name === "NotAllowedError" || err.name === "PermissionDeniedError");
+        showBanner(
+          denied
+            ? "Camera access denied. Allow webcam permission or launch Judge Demo Mode to test all features."
+            : "No webcam detected. Launch Judge Demo Mode to evaluate live biomechanical and ocular tracking.",
+          true
+        );
+      }
+    }
+
+    function startDemoMode() {
+      unlockAudio();
+      hideBanner();
+      stopAllModes();
+
+      state.mode = "demo";
+      state.paused = false;
+      state.simTime = 0;
+      state.simNextBlinkTs = performance.now() + 1800;
+      state.ema.init = false;
+      state.autoCalPending = false;
+      state.baseline = {
+        calibrated: false,
+        earShoulderDist: 0.21,
+        shoulderWidth: 0.34,
+        shoulderMidX: 0.50,
+        shoulderMidY: 0.62,
+        tiltDeg: 0,
+        ear: 0.30
+      };
+      dom.calibrationStatus.textContent = "Baseline: Demo Default";
+      dom.calibrationStatus.style.color = COLORS.muted;
+
+      dom.standbyOverlay.classList.add("hidden");
+      dom.hudStateBadge.classList.remove("hidden");
+      dom.hudFpsBadge.classList.remove("hidden");
+      dom.demoScenarioBar.classList.remove("hidden");
+      dom.btnCalibrate.disabled = false;
+
+      dom.btnDemoLabel.textContent = "Stop Demo Mode";
+      dom.activeModeTag.textContent = "JUDGE DEMO MODE";
+      setEngineStatus("DEMO ACTIVE", COLORS.warning);
+
+      state.lastFrameTs = performance.now();
+      state.rafId = requestAnimationFrame(renderLoop);
+    }
+
+    // =========================================================================
+    // CALIBRATION (3s NEUTRAL BASELINE)
+    // =========================================================================
+    function startCalibration() {
+      if (state.mode === "idle" || state.calibrating) return;
+      state.calibrating = true;
+      state.calSamples = [];
+      dom.calibrationOverlay.classList.remove("hidden");
+
+      let sec = 3;
+      dom.calibrationCount.textContent = String(sec);
+
+      const timer = setInterval(() => {
+        sec -= 1;
+        if (sec > 0) {
+          dom.calibrationCount.textContent = String(sec);
+        } else {
+          clearInterval(timer);
+          state.calibrating = false;
+          dom.calibrationOverlay.classList.add("hidden");
+
+          if (state.calSamples.length > 0) {
+            const n = state.calSamples.length;
+            const avg = (fn) => state.calSamples.reduce((a, b) => a + fn(b), 0) / n;
+            state.baseline = {
+              calibrated: true,
+              earShoulderDist: avg(s => s.earShoulderDist),
+              shoulderWidth: avg(s => s.shoulderWidth),
+              shoulderMidX: avg(s => s.shoulderMidX),
+              shoulderMidY: avg(s => s.shoulderMidY),
+              tiltDeg: avg(s => s.tiltDeg),
+              ear: Math.max(0.18, avg(s => s.ear))
+            };
+
+            const ts = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+            dom.calibrationStatus.textContent = `Calibrated (${ts})`;
+            dom.calibrationStatus.style.color = COLORS.optimal;
+            playAcousticBeep(true, true);
+          }
+        }
+      }, 1000);
+    }
+
+    // =========================================================================
+    // PAST SESSIONS STORAGE (LOCALSTORAGE)
+    // =========================================================================
+    function loadPastSessions() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveCurrentSession(summaryData) {
+      if (state.sessionSaved || summaryData.dur < 5) return;
+      state.sessionSaved = true;
+
+      const totalAlerts =
+        state.incidents.cervical +
+        state.incidents.back +
+        state.incidents.tilt +
+        state.incidents.proximity +
+        state.incidents.eye;
+
+      const entry = {
+        id: Date.now(),
+        date: new Date().toLocaleString([], {
+          month: "short",
+          day: "numeric",
+          hour: "2-digit",
+          minute: "2-digit"
+        }),
+        durationSec: summaryData.dur,
+        avgScore: summaryData.avgScore,
+        grade: summaryData.grade,
+        optPct: summaryData.optPct,
+        avgBpm: summaryData.avgBpm,
+        totalAlerts
+      };
+
+      const list = loadPastSessions();
+      list.unshift(entry);
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(list.slice(0, 25)));
+      } catch {
+        // Ignore storage quota errors
+      }
+      renderPastSessions();
+    }
+
+    function renderPastSessions() {
+      const list = loadPastSessions();
+      if (list.length === 0) {
+        dom.pastSessionsEmpty.classList.remove("hidden");
+        dom.pastSessionsWrap.classList.add("hidden");
+        return;
+      }
+
+      dom.pastSessionsEmpty.classList.add("hidden");
+      dom.pastSessionsWrap.classList.remove("hidden");
+
+      dom.pastSessionsBody.innerHTML = list
+        .map((s) => {
+          const gradeCol =
+            s.avgScore >= 78 ? COLORS.optimal : s.avgScore >= 60 ? COLORS.warning : COLORS.critical;
+          return `
+            <tr class="hover:bg-canvas transition">
+              <td class="py-2.5 pr-3 text-ink">${s.date}</td>
+              <td class="py-2.5 px-3 text-ink">${formatHMS(s.durationSec)}</td>
+              <td class="py-2.5 px-3 font-semibold text-ink">${s.avgScore} / 100</td>
+              <td class="py-2.5 px-3 font-bold" style="color:${gradeCol}">${s.grade}</td>
+              <td class="py-2.5 px-3 text-ink">${s.optPct}%</td>
+              <td class="py-2.5 px-3 text-muted">${s.avgBpm} /m</td>
+              <td class="py-2.5 pl-3 text-right text-ink">${s.totalAlerts}</td>
+            </tr>`;
+        })
+        .join("");
+    }
+
+    // =========================================================================
+    // END-OF-SESSION SUMMARY MODAL, CSV EXPORT & COPY
+    // =========================================================================
+    function computeGrade(avgScore) {
+      if (avgScore >= 93) return { grade: "A+", color: COLORS.optimal };
+      if (avgScore >= 86) return { grade: "A", color: COLORS.optimal };
+      if (avgScore >= 78) return { grade: "B+", color: COLORS.optimal };
+      if (avgScore >= 70) return { grade: "B", color: COLORS.warning };
+      if (avgScore >= 60) return { grade: "C", color: COLORS.warning };
+      return { grade: "D", color: COLORS.critical };
+    }
+
+    function buildSummaryData() {
+      const dur = state.sessionElapsedSec;
+      const avgScore = state.sessionSamples > 0 ? Math.round(state.sessionScoreSum / state.sessionSamples) : 0;
+      const optPct = dur > 0 ? Math.round((state.sessionOptimalSec / dur) * 100) : 0;
+      const badPct = dur > 0 ? 100 - optPct : 0;
+      const avgBpm = dur > 0 ? Math.round((state.totalBlinks / Math.max(10, dur)) * 60) : 0;
+      const { grade, color } = computeGrade(avgScore);
+
+      // Generate data-driven recommendations
+      const recs = [];
+      const inc = state.incidents;
+      const issues = [
+        { key: "cervical", count: inc.cervical, text: "Raise your monitor so the top third of the screen sits at eye level to reduce Forward Head / Cervical Drop." },
+        { key: "back", count: inc.back, text: "Adjust chair lumbar support and pull shoulders back against the backrest to prevent Upper Back rounding." },
+        { key: "tilt", count: inc.tilt, text: "Center your keyboard and mouse directly in front of your torso to eliminate asymmetric Shoulder Tilt." },
+        { key: "proximity", count: inc.proximity, text: "Increase browser font scaling (110–125%) so you do not lean forward toward the display." },
+        { key: "eye", count: inc.eye, text: "Your blink rate dropped below healthy screen-work levels (15–20/min). Practice conscious blinking and follow the 20-20-20 eye break rule." }
+      ].sort((a, b) => b.count - a.count);
+
+      issues.forEach((item) => {
+        if (item.count > 0 && recs.length < 3) recs.push(item.text);
+      });
+
+      if (recs.length === 0) {
+        recs.push("Excellent ergonomic discipline. Maintain your current monitor height, chair support, and 20-20-20 eye-break cadence.");
+      }
+
+      return { dur, avgScore, optPct, badPct, avgBpm, grade, color, recs };
+    }
+
+    function openSummaryModal() {
+      state.paused = true;
+      if (state.rafId) {
+        cancelAnimationFrame(state.rafId);
+        state.rafId = null;
+      }
+
+      const d = buildSummaryData();
+      saveCurrentSession(d);
+
+      dom.sumDuration.textContent = formatHMS(d.dur);
+      dom.sumAvgScore.textContent = `${d.avgScore} / 100`;
+      dom.sumGrade.textContent = d.grade;
+      dom.sumGrade.style.color = d.color;
+      dom.sumBlinkRate.textContent = `${d.avgBpm} /m`;
+
+      dom.sumBreakdownText.textContent = `Optimal ${d.optPct}% · Misaligned ${d.badPct}%`;
+      dom.sumOptimalBar.style.width = `${d.optPct}%`;
+      dom.sumBadBar.style.width = `${d.badPct}%`;
+
+      dom.incCervical.textContent = String(state.incidents.cervical);
+      dom.incBack.textContent = String(state.incidents.back);
+      dom.incTilt.textContent = String(state.incidents.tilt);
+      dom.incProx.textContent = String(state.incidents.proximity);
+      dom.incEye.textContent = String(state.incidents.eye);
+
+      if (d.avgBpm >= 15) {
+        dom.sumOcularVerdict.textContent = "WITHIN TARGET";
+        dom.sumOcularVerdict.style.color = COLORS.optimal;
+      } else if (d.avgBpm >= 10) {
+        dom.sumOcularVerdict.textContent = "BELOW OPTIMAL";
+        dom.sumOcularVerdict.style.color = COLORS.warning;
+      } else {
+        dom.sumOcularVerdict.textContent = "EYE STRAIN RISK";
+        dom.sumOcularVerdict.style.color = COLORS.critical;
+      }
+
+      dom.sumRecommendations.innerHTML = d.recs
+        .map(
+          (r) =>
+            `<li class="flex items-start gap-2 p-2.5 rounded border border-hairline bg-canvas">
+              <span class="font-mono text-optimal font-bold">&rsaquo;</span>
+              <span>${r}</span>
+            </li>`
+        )
+        .join("");
+
+      dom.summaryModal.classList.remove("hidden");
+    }
+
+    function closeSummaryModal() {
+      dom.summaryModal.classList.add("hidden");
+      if (state.mode !== "idle") {
+        state.paused = false;
+        state.lastFrameTs = performance.now();
+        state.rafId = requestAnimationFrame(renderLoop);
+      }
+    }
+
+    function resetSession() {
+      state.sessionElapsedSec = 0;
+      state.sessionOptimalSec = 0;
+      state.sessionScoreSum = 0;
+      state.sessionSamples = 0;
+      state.sessionSaved = false;
+      state.totalBlinks = 0;
+      state.blinkTimestamps = [];
+      state.scoreHistory = [];
+      state.eyeHistory = [];
+      state.telemetryLog = [];
+      state.eyeBreakRemainingSec = EYE_BREAK_SEC;
+      state.incidents = { cervical: 0, back: 0, tilt: 0, proximity: 0, eye: 0 };
+      dom.headerSessionTimer.textContent = "00:00:00";
+      dom.eyeBreakTimer.textContent = "20:00";
+      dom.eyeBreakBanner.classList.add("hidden");
+      if (state.timedGoalSec > 0) {
+        dom.timedSessionRemaining.textContent = `${formatMS(state.timedGoalSec)} left`;
+        dom.timedProgressBar.style.width = "0%";
+      }
+      drawHistoryChart();
+      closeSummaryModal();
+    }
+
+    function exportTelemetryCSV() {
+      if (state.telemetryLog.length === 0) {
+        showBanner("No telemetry recorded yet. Run Webcam or Judge Demo Mode for a few seconds first.", false);
+        return;
+      }
+      const headers = [
+        "timestamp",
+        "composite_score",
+        "eye_comfort",
+        "cervical_drop_pct",
+        "upper_back_alignment_pct",
+        "shoulder_tilt_deg",
+        "screen_proximity_pct",
+        "blink_rate_bpm",
+        "ear",
+        "status"
+      ];
+      const rows = state.telemetryLog.map((r) =>
+        [
+          r.timestamp,
+          r.score,
+          r.eyeComfort,
+          r.cervicalDropPct,
+          r.backAlignmentPct,
+          r.shoulderTiltDeg,
+          r.screenProximityPct,
+          r.blinkRateBpm,
+          r.ear,
+          r.status
+        ].join(",")
+      );
+      const csv = [headers.join(","), ...rows].join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `axischeck-v2-session-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function copySummaryText() {
+      const d = buildSummaryData();
+      const text = [
+        "AxisCheck v2 — Clinical Ergonomic Session Summary",
+        `Duration: ${formatHMS(d.dur)} | Avg Score: ${d.avgScore}/100 (Grade ${d.grade})`,
+        `Posture: ${d.optPct}% Optimal / ${d.badPct}% Misaligned`,
+        `Ocular: ${d.avgBpm} blinks/min (Target: 15-20/min)`,
+        `Incidents: Forward Head (${state.incidents.cervical}), Upper Back (${state.incidents.back}), Tilt (${state.incidents.tilt}), Proximity (${state.incidents.proximity}), Eye Fatigue (${state.incidents.eye})`,
+        `Top Recommendation: ${d.recs[0]}`
+      ].join("\n");
+
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        dom.btnCopySummary.textContent = "Copied!";
+        setTimeout(() => (dom.btnCopySummary.textContent = "Copy Summary Text"), 1800);
+      } catch {
+        showBanner("Could not copy automatically. Please export CSV instead.", false);
+      }
+      document.body.removeChild(ta);
+    }
+
+    // =========================================================================
+    // EVENT LISTENERS
+    // =========================================================================
+    dom.btnToggleWebcam.addEventListener("click", () => {
+      if (state.mode === "webcam") stopAllModes();
+      else startWebcamMode();
+    });
+    dom.standbyStartWebcam.addEventListener("click", startWebcamMode);
+
+    dom.btnToggleDemo.addEventListener("click", () => {
+      if (state.mode === "demo") stopAllModes();
+      else startDemoMode();
+    });
+    dom.standbyStartDemo.addEventListener("click", startDemoMode);
+    dom.bannerFallbackBtn.addEventListener("click", startDemoMode);
+    dom.bannerDismissBtn.addEventListener("click", hideBanner);
+
+    dom.btnCalibrate.addEventListener("click", startCalibration);
+    dom.btnEndSummary.addEventListener("click", openSummaryModal);
+    dom.btnCloseModal.addEventListener("click", closeSummaryModal);
+    dom.btnNewSession.addEventListener("click", resetSession);
+    dom.btnExportCsv.addEventListener("click", exportTelemetryCSV);
+    dom.btnCopySummary.addEventListener("click", copySummaryText);
+
+    // Demo Scenario Buttons
+    document.querySelectorAll(".sim-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.simScenario = btn.dataset.sim;
+        document.querySelectorAll(".sim-btn").forEach((b) => {
+          const active = b === btn;
+          b.className = active
+            ? "sim-btn px-2.5 py-1 font-mono text-[11px] rounded border border-ink bg-ink text-surface"
+            : "sim-btn px-2.5 py-1 font-mono text-[11px] rounded border border-hairline bg-surface text-muted hover:text-ink";
+        });
+      });
+    });
+
+    // Audio & Grace Controls
+    dom.toggleAudioAlerts.addEventListener("change", (e) => {
+      unlockAudio();
+      state.audioEnabled = e.target.checked;
+    });
+    dom.sliderGrace.addEventListener("input", (e) => {
+      state.graceSec = Number(e.target.value);
+      dom.valGrace.textContent = `${state.graceSec}s`;
+    });
+    dom.btnTestBeep.addEventListener("click", () => playAcousticBeep(true, false));
+
+    // Timed Study Session Buttons
+    document.querySelectorAll(".dur-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        unlockAudio();
+        state.timedGoalSec = Number(btn.dataset.duration);
+        document.querySelectorAll(".dur-btn").forEach((b) => {
+          const active = b === btn;
+          b.className = active
+            ? "dur-btn px-2 py-1 font-mono text-[11px] rounded border border-ink bg-ink text-surface"
+            : "dur-btn px-2 py-1 font-mono text-[11px] rounded border border-hairline bg-surface text-muted hover:text-ink";
+        });
+        if (state.timedGoalSec > 0) {
+          const rem = Math.max(0, state.timedGoalSec - state.sessionElapsedSec);
+          dom.timedSessionRemaining.textContent = `${formatMS(rem)} left`;
+          dom.timedProgressWrap.classList.remove("hidden");
+          dom.timedProgressBar.style.width = `${Math.min(100, (state.sessionElapsedSec / state.timedGoalSec) * 100)}%`;
+        } else {
+          dom.timedSessionRemaining.textContent = "Open Session";
+          dom.timedProgressWrap.classList.add("hidden");
+        }
+      });
+    });
+
+    // Clear Past Sessions History
+    dom.btnClearHistory.addEventListener("click", () => {
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+      } catch {
+        // Ignore
+      }
+      renderPastSessions();
+    });
+
+    // 20-20-20 Eye Timer Controls
+    const resetEyeTimer = () => {
+      state.eyeBreakRemainingSec = EYE_BREAK_SEC;
+      dom.eyeBreakTimer.textContent = "20:00";
+      dom.eyeBreakBanner.classList.add("hidden");
+    };
+    dom.btnResetEyeTimer.addEventListener("click", resetEyeTimer);
+    dom.btnAckEyeBreak.addEventListener("click", resetEyeTimer);
+
+    // =========================================================================
+    // INIT
+    // =========================================================================
+    window.addEventListener("load", () => {
+      resizeCanvases();
+      renderPastSessions();
+    });
+  </script>
+</body>
+</html>
