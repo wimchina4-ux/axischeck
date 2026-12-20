@@ -3,8 +3,7 @@
 AxisCheck is a zero-cloud, browser-based ergonomic monitor built for students spending long hours studying on laptops. It runs two computer vision models locally in WebAssembly to track neck/cervical drop, upper-back rounding, shoulder tilt, screen proximity, and Eye Aspect Ratio (EAR) blink fatigue—without sending a single video frame to any server.
 
 ## Live Demo
-[Launch AxisCheck](https://<your-username>.github.io/axischeck) *(Update with your GitHub Pages link)*
-
+[Launch AxisCheck](https://wimchina4-ux.github.io/axischeck/)
 ## Key Features
 - **100% Local WebAssembly Vision:** Powered by MediaPipe `PoseLandmarker` and `FaceLandmarker` running directly in the browser with automatic GPU-to-CPU fallback and zero API keys.
 - **Full Upper-Body & Ocular Telemetry:** Tracks Cervical Drop, Upper Back / Spine Alignment, Shoulder Tilt, Screen Proximity, Blink Rate (BPM), and Eye Strain.
